@@ -12,24 +12,25 @@ from crud import (add_user_db, get_user_groups_db, add_user_subs_db,
 from message_builder import build_groups_message, build_schedule_body, construct_full_message, construct_message_footer
 from exceptions import UnknownGroupError
 from yasno_parser import get_provider_schedule_from_api, temp_tester_parser
-from logger import log_function
+from logger import log_function, logger
 
 def _calculate_schedule_data_hash(schedule_data: dict) -> str:
     json_str = json.dumps(schedule_data, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(json_str.encode('utf-8')).hexdigest()
 
+@log_function(logger_name="service")
 async def add_user_service(tg_id: int):
     user = await add_user_db(telegram_id=tg_id)
     return user
 
-@log_function
+@log_function(logger_name="service")
 async def get_user_groups_list_service(tg_id: int) -> list:
     user_groups = await get_user_groups_db(tg_id)
     if not user_groups:
         return []
     return [f"{user_group.provider}-{user_group.queue}" for user_group in user_groups]
 
-@log_function
+@log_function(logger_name="service")
 async def get_user_groups_message_service(tg_id: int) -> str | None:
     user_groups = await get_user_groups_db(tg_id)
     if not user_groups:
@@ -37,7 +38,7 @@ async def get_user_groups_message_service(tg_id: int) -> str | None:
     message = await build_groups_message(user_groups, header=MESSAGE_HEADERS["subs_list"])
     return message
 
-@log_function
+@log_function(logger_name="service")
 async def get_message_user_schedule_service(tg_id: int) -> str | None:
     body = ""
     user_groups = await get_user_groups_db(tg_id)
@@ -55,7 +56,7 @@ async def get_message_user_schedule_service(tg_id: int) -> str | None:
     message = await construct_full_message(header=MESSAGE_HEADERS["actual_schedule"], body=body, footer=footer)
     return message
 
-@log_function
+@log_function(logger_name="service")
 async def update_user_subscriptions_service(tg_id: int, groups_queue: list, provider: str) -> str | None:
     try:
         for queue in groups_queue:
@@ -63,9 +64,10 @@ async def update_user_subscriptions_service(tg_id: int, groups_queue: list, prov
         return await get_user_groups_message_service(tg_id)
 
     except UnknownGroupError:
+        logger.error(f"Unknown group: {provider}-{groups_queue}")
         return 'error'
 
-@log_function
+@log_function(logger_name="service")
 async def delete_user_subscription_service(telegram_id: int, group: str):
     group_data = group.split("-") #GROUP DATA LIKE -> ['ЦЕК', '1.1'] ['provider', 'queue']
     provider = group_data[0]
@@ -73,19 +75,21 @@ async def delete_user_subscription_service(telegram_id: int, group: str):
     response = await delete_user_subscription_db(telegram_id=telegram_id, queue=queue, provider=provider)
     return response
 
-@log_function
+@log_function(logger_name="service")
 async def delete_all_user_subscriptions_service(telegram_id):
     db_resp = await delete_all_user_subscriptions_db(telegram_id)
     return db_resp
 
-@log_function
+@log_function(logger_name="service")
 async def update_today_schedule_info_service(provider, data):
     update_package = []
     for queue, value in data.items():
         if not isinstance(value, dict):
+            logger.warning(f"Data format is not dict -> {value}")
             continue
         today = value.get("today").get("slots")
         if today is None:
+            logger.warning(f"Outage schedule haven`t slots -> {today}")
             continue
 
         data_hash = _calculate_schedule_data_hash(today)
@@ -99,12 +103,13 @@ async def update_today_schedule_info_service(provider, data):
 
     return await update_today_schedule_info_db(update_package)
 
-@log_function
+@log_function(logger_name="service")
 async def update_provider_metadata_service(provider_name, data) -> dict:
     updated_on = data.get("1.1").get("updatedOn")
     updated_time = datetime.fromisoformat(updated_on)
     outage_status = data.get("1.1").get("today").get("status")
     if outage_status == OUTAGE_STATUS["emergency"]:
+        logger.warning("Emergency outage")
         emergency_status = True
     else:
         emergency_status = False
@@ -112,18 +117,21 @@ async def update_provider_metadata_service(provider_name, data) -> dict:
 
     return {
         "is_emergency_on": (not old_emergency_value and emergency_status),
+        "is_emergency_end": (old_emergency_value and not emergency_status),
         "is_emergency_continue" : old_emergency_value and emergency_status
     }
 
-@log_function
+@log_function(logger_name="service")
 async def parsing_data_from_yasno_service(provider_name) -> dict:
-    #data = await get_provider_schedule_from_api(provider_name)
-    data = await temp_tester_parser(provider_name) #DATA FOR TESTING
+    data = await get_provider_schedule_from_api(provider_name)
+    #data = await temp_tester_parser(provider_name) #DATA FOR TESTING
     if data is None:
+        logger.error(f"Provider {provider_name} API returned empty data")
         raise Exception(f"Provider {provider_name} API error")
 
     provider_status = await update_provider_metadata_service(provider_name=provider_name, data=data)
     if provider_status.get("is_emergency_continue") or provider_status.get("is_emergency_on"):
+        logger.warning("Emergency outage started or continue")
         queue_changed = []
     else:
         queue_changed = await update_today_schedule_info_service(provider=provider_name, data=data)
@@ -131,7 +139,7 @@ async def parsing_data_from_yasno_service(provider_name) -> dict:
     provider_status["queue_changed"] = queue_changed
     return provider_status
 
-@log_function
+@log_function(logger_name="service")
 async def get_full_data_for_notify_service(groups_list: list[dict]) -> dict[int, dict]:
     answer = {}
     actual_data = await get_data_for_notify_db(groups_list)
@@ -170,7 +178,7 @@ async def get_full_data_for_notify_service(groups_list: list[dict]) -> dict[int,
         )
     return answer
 
-@log_function
+@log_function(logger_name="service")
 async def notify_updated_groups(groups_list: list[dict]):
     notified_users = [] # list[list[dict]]
     notify_list = await get_full_data_for_notify_service(groups_list)
@@ -185,12 +193,15 @@ async def notify_updated_groups(groups_list: list[dict]):
     if notified_users:
         await update_users_last_notify_hash_db(notified_users)
 
-@log_function
-async def emergency_outage_notification_service():
+@log_function(logger_name="service")
+async def emergency_outage_notification_service(is_emergency: bool = False):
     all_users = await get_users_tg_id_list_db()
-    emergency_message = MESSAGE_TEMPLATES["emergency_outage"]
+    if is_emergency:
+        emergency_message = MESSAGE_TEMPLATES["emergency_outage_start"]
+    else:
+        emergency_message = MESSAGE_TEMPLATES["emergency_outage_end"]
     for user_tg_id in all_users:
         try:
             await bot.send_message(user_tg_id, emergency_message)
         except Exception as e:
-            print(e)
+            logger.error(f"Can`t send message to {user_tg_id}: {e}")

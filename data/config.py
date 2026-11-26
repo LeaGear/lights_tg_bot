@@ -22,7 +22,8 @@ MESSAGE_HEADERS = {
 }
 
 MESSAGE_TEMPLATES = {
-    "emergency_outage" : "🚨 ЗАПРОВАДЖЕНІ ЕКСТРЕНІ ВІДКЛЮЧЕННЯ 🚨\nГрафіки не діють!"
+    "emergency_outage_start" : "🚨 ЗАПРОВАДЖЕНІ ЕКСТРЕНІ ВІДКЛЮЧЕННЯ 🚨\nГрафіки не діють!",
+    "emergency_outage_end" : "🟢 СКАСОВАНО ЕКСТРЕНІ ВІДКЛЮЧЕННЯ 🟢"
 }
 
 OUTAGE_STATUS = {

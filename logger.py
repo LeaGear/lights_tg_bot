@@ -26,7 +26,7 @@ if not logger.handlers:
     file_formatter = logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 
     console_formatter = colorlog.ColoredFormatter(
-        "%(log_color)s%(asctime)s - %(name)s - %(levelname)-8s%(reset)s - %(message)s",
+        "%(log_color)s%(asctime)s - %(name)-20s%(reset)s - %(levelname)-8s%(reset)s - %(message)s",
         log_colors = {
             'DEBUG': 'cyan',
             'INFO': 'green',
@@ -53,60 +53,65 @@ if not logger.handlers:
     logger.addHandler(file_handler)
 
 
-def log_function(func):
+def make_fn_code(name: str, length: int = 6) -> str:
+    return hashlib.sha256(name.encode("utf-8")).hexdigest().upper()[:length]
 
-    def make_fn_code(name: str, length: int = 6) -> str:
-        digest = hashlib.sha256(name.encode("utf-8")).hexdigest().upper()
-        return digest[:length]
-
-    #function to dave space in logs
-    def clean_arg(arg):
-        if isinstance(arg, dict):
-            if len(arg) > 5:
-                return f"[Dict with {len(arg)} keys (hidden to save space)]"
-            return arg
-        elif isinstance(arg, list):
-            if len(arg) > 5:
-                return f"[List with {len(arg)} items (hidden to save space)]"
-            return arg
-        elif isinstance(arg, str) and len(arg) > 200:
-            return f"{arg[:100]}... [Truncated, total length: {len(arg)}]"
+#function to dave space in logs
+def clean_arg(arg):
+    if isinstance(arg, dict):
+        if len(arg) > 5:
+            return f"[Dict with {len(arg)} keys (hidden to save space)]"
         return arg
+    elif isinstance(arg, list):
+        if len(arg) > 5:
+            return f"[List with {len(arg)} items (hidden to save space)]"
+        return arg
+    elif isinstance(arg, str) and len(arg) > 200:
+        return f"{arg[:100]}... [Truncated, total length: {len(arg)}]"
+    return arg
 
-    #Check for async or sync function
-    if asyncio.iscoroutinefunction(func):
+def log_function(_func = None, *, logger_name: str = "main"):
+    log = logger if logger_name == "main" else logging.getLogger(f"main_logger.{logger_name}")
 
-        #Handler if async function
-        @functools.wraps(func)
-        async def wrapper(*args, **kwargs):
-            cleaned_args = [clean_arg(a) for a in args]
-            cleaned_kwargs = {k: clean_arg(v) for k, v in kwargs.items()}
-            func_code = make_fn_code(func.__name__)
+    def decorator(func):
+        code = make_fn_code(func.__name__)
+        where = f"<<{func.__name__}: {func.__code__.co_firstlineno}>>"
 
-            logger.info(f"#{func_code} - START - <<{func.__name__}>> with args - {cleaned_args}, kwargs - {cleaned_kwargs}")
-            try:
-                result = await func(*args, **kwargs)
-                logger.info(f"#{func_code} - END   - Successfully finished - <<{func.__name__}>>")
-                return result
-            except Exception as e:
-                logger.error(f"#{func_code} - END   - Critical error in function - <<{func.__name__}>>. Error: {e}", exc_info=True)
-                return None
+        def start(args, kwargs):
+            a = [clean_arg(x) for x in args]
+            k = {key:clean_arg(v) for (key, v) in kwargs.items()}
+            log.info(f"#{code} - START - {where} with args - {a}, kwargs - {k}")
+
+        def ok():
+           log.info(f"#{code} - END   - Successfully finished - {where}")
+
+        def fail(e):
+            log.info(f"#{code} - END   - CRITICAL ERROR in function -  {where}. Error: {e}", exc_info=True)
+
+        #Check for async or sync function
+        if asyncio.iscoroutinefunction(func):
+            #Handler if async function
+            @functools.wraps(func)
+            async def wrapper(*args, **kwargs):
+                start(args, kwargs)
+                try:
+                    result = await func(*args, **kwargs) # FOR async functions
+                    ok()
+                    return result
+                except Exception as e:
+                    fail(e)
+                    return None
+        else:
+            @functools.wraps(func)
+            def wrapper(*args, **kwargs):
+                start(args, kwargs)
+                try:
+                    result = func(*args, **kwargs) # FOR sync functions
+                    ok()
+                    return result
+                except Exception as e:
+                    fail(e)
+                    return None
         return wrapper
-    else:
-        #HAndler if function - sync
-        @functools.wraps(func)
-        def wrapper(*args, **kwargs):
-            cleaned_args = [clean_arg(a) for a in args]
-            cleaned_kwargs = {k: clean_arg(v) for k, v in kwargs.items()}
-            func_code = make_fn_code(func.__name__)
 
-            logger.info(f"#{func_code} - START - <<{func.__name__}>> with args - {cleaned_args}, kwargs - {cleaned_kwargs}")
-            try:
-                result = func(*args, **kwargs)
-                logger.info(f"#{func_code} - END   - Successfully finished - <<{func.__name__}>>")
-                return result
-            except Exception as e:
-                logger.error(f"#{func_code} - END   - Critical error in function - <<{func.__name__}>>. Error: {e}", exc_info=True)
-                return None
-        return wrapper
-
+    return decorator(_func) if _func else decorator

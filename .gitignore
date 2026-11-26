@@ -5,8 +5,9 @@ data/users.db
 data/message.txt
 data/list_of_all_users.txt
 data/.env
-logs/
 
+logs/app.log
+logs/
 cek.json
 dtek.json
 

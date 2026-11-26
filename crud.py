@@ -3,9 +3,9 @@ from sqlalchemy.dialects.postgresql import insert
 from database import session_factory, User, OutageGroup, Subscription, ProviderMetaData
 from exceptions import UnknownGroupError
 
-from logger import log_function
+from logger import log_function, logger
 
-@log_function
+@log_function(logger_name="crud")
 async def add_user_db(telegram_id: int):
     async with session_factory() as session:
         await session.execute(
@@ -16,7 +16,7 @@ async def add_user_db(telegram_id: int):
         await session.commit()
         return await session.execute(select(User).where(User.telegram_id == telegram_id))
 
-@log_function
+@log_function(logger_name="crud")
 async def get_user_groups_db(telegram_id: int) -> list:
     async with session_factory() as session:
         result = await session.scalars(
@@ -28,7 +28,7 @@ async def get_user_groups_db(telegram_id: int) -> list:
         )
         return list(result.all())
 
-@log_function
+@log_function(logger_name="crud")
 async def add_user_subs_db(telegram_id: int, queue: str, provider: str):
     async with session_factory() as session:
         user_id = await session.scalar(
@@ -51,7 +51,7 @@ async def add_user_subs_db(telegram_id: int, queue: str, provider: str):
         await session.commit()
         return "added" if result.rowcount else "exists"
 
-@log_function
+@log_function(logger_name="crud")
 async def delete_user_subscription_db(telegram_id: int, queue: str, provider: str):
     async with session_factory() as session:
         result = await session.execute(
@@ -66,7 +66,7 @@ async def delete_user_subscription_db(telegram_id: int, queue: str, provider: st
         await session.commit()
         return bool(result.rowcount)
 
-@log_function
+@log_function(logger_name="crud")
 async def delete_all_user_subscriptions_db(telegram_id: int):
     async with session_factory() as session:
         result = await session.execute(
@@ -78,7 +78,7 @@ async def delete_all_user_subscriptions_db(telegram_id: int):
         return bool(result.rowcount)
 
 # PARSER INTERACTIONS WITH DB
-@log_function
+@log_function(logger_name="crud")
 async def update_today_schedule_info_db(package: list[dict]) -> list[dict]:
     changed = []
     async with session_factory() as session:
@@ -92,6 +92,7 @@ async def update_today_schedule_info_db(package: list[dict]) -> list[dict]:
             if group is None:
                 group = OutageGroup(provider=items["provider"], queue=items["queue"])
                 session.add(group)
+                logger.warning(f"NEW group was added -> {items["provider"]}-{items["queue"]}")
 
             if group.today_schedule_hash != items["data_hash"]:
                 group.today_schedule_json = items["data_json"]
@@ -104,7 +105,7 @@ async def update_today_schedule_info_db(package: list[dict]) -> list[dict]:
         await session.commit()
         return changed
 
-@log_function
+@log_function(logger_name="crud")
 async def update_provider_metadata_db(provider_name, updated_on, is_emergency) -> bool:
     async with session_factory() as session:
         provider = await session.scalar(select(ProviderMetaData).where(ProviderMetaData.provider == provider_name))
@@ -116,7 +117,7 @@ async def update_provider_metadata_db(provider_name, updated_on, is_emergency) -
 
         return old_emergency_value
 
-@log_function
+@log_function(logger_name="crud")
 async def get_data_for_notify_db(groups_list: list[dict]) -> list[dict]:
     pairs = [(g["provider"], g["queue"]) for g in groups_list]
 
@@ -141,19 +142,19 @@ async def get_data_for_notify_db(groups_list: list[dict]) -> list[dict]:
         )
     return [dict(r._mapping) for r in rows]
 
-@log_function
+@log_function(logger_name="crud")
 async def get_providers_update_time_db() -> dict[str, str]:
     async with session_factory() as session:
         rows = await session.execute(select(ProviderMetaData.provider, ProviderMetaData.schedule_updated_time))
         return {provider : updated_at for provider, updated_at in rows}
 
-@log_function
+@log_function(logger_name="crud")
 async def get_users_tg_id_list_db() -> list[int]:
     async with session_factory() as session:
         rows = await session.scalars(select(User.telegram_id).distinct())
         return list(rows.all())
 
-@log_function
+@log_function(logger_name="crud")
 async def update_users_last_notify_hash_db(notified_users):
     async with session_factory() as session:
 
