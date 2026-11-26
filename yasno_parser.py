@@ -1,4 +1,5 @@
 import httpx
+import json
 
 from data.config import PROVIDERS_CODE, API_URL
 
@@ -16,3 +17,14 @@ async def get_provider_schedule_from_api(provider):
     except (httpx.HTTPError, ValueError) as e:
         print(f"[{provider}] API error: {e}")
         return None
+
+
+async def temp_tester_parser(provider): # data for test
+    if provider == "ДТЕК":
+        with open("dtek.json", "r") as f:
+            return json.load(f)
+    elif provider == "ЦЕК":
+        with open("dtek.json", "r") as f:
+            return json.load(f)
+    else:
+        raise ValueError(f"Unknown provider: {provider}")

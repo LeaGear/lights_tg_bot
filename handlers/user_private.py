@@ -9,6 +9,8 @@ from services import (add_user_service, get_user_groups_message_service, get_use
                       update_user_subscriptions_service, delete_user_subscription_service, delete_all_user_subscriptions_service)
 from keyboards.reply import start_kb, group_kb, ck_dtk_kb, get_keyboard
 
+from logger import log_function
+
 user_private_router = Router()
 
 class AddUser(StatesGroup):
@@ -36,10 +38,11 @@ async def user_groups(message : types.Message):
 @user_private_router.message(F.text == "🗓 Графік") #UPDATED
 async def user_schedule(message : types.Message):
     answer_message = await get_message_user_schedule_service(message.from_user.id)
-    print("user_private ---> ",answer_message)
+    #print("answer_message --> ", answer_message)
     if not answer_message:
         await message.answer("🟡 Ти не обрав жодної групи 🟡", reply_markup=start_kb)
-    await message.answer(answer_message, reply_markup=start_kb)
+    else:
+        await message.answer(answer_message, reply_markup=start_kb)
 
 @user_private_router.message(F.text == "👥 Обери групу") #UPDATED
 async def choose_sup(message : types.Message, state: FSMContext):
