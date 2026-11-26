@@ -5,6 +5,10 @@ data/users.db
 data/message.txt
 data/list_of_all_users.txt
 data/.env
+logs/
+
+cek.json
+dtek.json
 
 # python
 __pycache__/
