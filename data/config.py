@@ -32,9 +32,15 @@ OUTAGE_STATUS = {
     "waiting" : "WaitingForSchedule"
 }
 
+SLOT_TYPES = {
+    "outage": "Definite",
+    "not_outage": "NotPlanned"
+}
 KYIV_TZ = pytz.timezone('Europe/Kyiv')
 
 USERS_UPDATED_COUNT = 25
+
+NOTIFY_TIME_DELTA = 15 #minutes
 
 RATE_LIMIT = 0.05
 PARSER_REFRESH_INTERVAL_IN_MINUTES = 1 #minutes

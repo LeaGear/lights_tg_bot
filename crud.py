@@ -102,6 +102,8 @@ async def update_today_schedule_info_db(package: list[dict]) -> list[dict]:
                     "provider": items["provider"],
                     "queue": items["queue"]
                 })
+            group.upcoming_off = items["upcoming_off"]
+            group.upcoming_on = items["upcoming_on"]
 
         await session.commit()
         return changed
@@ -177,3 +179,18 @@ async def get_providers_queue_list_db(provider_name: str) -> list[str]:
                                        .order_by(OutageGroup.id)
                                        )
         return list(queues.all())
+
+@log_function(logger_name="crud")
+async def get_users_with_upcoming_on_off_outage_db(time_threshold: int, is_upcoming_off: bool) -> list[dict]:
+    async with session_factory() as session:
+        event_col = OutageGroup.upcoming_off if is_upcoming_off else OutageGroup.upcoming_on
+
+        rows = await session.execute(
+            select(OutageGroup.provider, OutageGroup.queue, User.telegram_id)
+            .select_from(OutageGroup)
+            .join(Subscription, OutageGroup.id == Subscription.group_id)
+            .join(User, User.id == Subscription.user_id)
+            .where(event_col == time_threshold)
+        )
+
+        return [dict(r._mapping) for r in rows]

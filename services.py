@@ -3,13 +3,15 @@ import hashlib
 
 from datetime import datetime
 
-from data.config import MESSAGE_HEADERS, OUTAGE_STATUS, MESSAGE_TEMPLATES, USERS_UPDATED_COUNT
+from data.config import MESSAGE_HEADERS, OUTAGE_STATUS, MESSAGE_TEMPLATES, USERS_UPDATED_COUNT, SLOT_TYPES, \
+    NOTIFY_TIME_DELTA, KYIV_TZ
 from bot_instance import bot
 from crud import (add_user_db, get_user_groups_db, add_user_subs_db,
                   delete_user_subscription_db, delete_all_user_subscriptions_db, update_today_schedule_info_db,
                   get_data_for_notify_db, update_provider_metadata_db, get_providers_update_time_db,
                   get_users_tg_id_list_db,
-                  update_users_last_notify_hash_db, get_providers_queue_list_db)
+                  update_users_last_notify_hash_db, get_providers_queue_list_db,
+                  get_users_with_upcoming_on_off_outage_db)
 from message_builder import build_groups_message, build_schedule_body, construct_full_message, construct_message_footer
 from exceptions import UnknownGroupError
 from yasno_parser import get_provider_schedule_from_api, temp_tester_parser
@@ -18,6 +20,13 @@ from logger import log_function, logger
 def _calculate_schedule_data_hash(schedule_data: dict) -> str:
     json_str = json.dumps(schedule_data, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(json_str.encode('utf-8')).hexdigest()
+
+@log_function(logger_name="service")
+def _current_time_threshold() -> int:
+    now = datetime.now(KYIV_TZ)
+    current_minute = now.hour * 60 + now.minute
+    time_threshold = NOTIFY_TIME_DELTA + current_minute
+    return time_threshold
 
 @log_function(logger_name="service")
 async def add_user_service(tg_id: int):
@@ -88,18 +97,20 @@ async def update_today_schedule_info_service(provider, data):
         if not isinstance(value, dict):
             logger.warning(f"Data format is not dict -> {value}")
             continue
-        today = value.get("today").get("slots")
-        if today is None:
-            logger.warning(f"Outage schedule haven`t slots -> {today}")
+        today_slots = value.get("today").get("slots")
+        if today_slots is None:
+            logger.warning(f"Outage schedule haven`t slots -> {today_slots}")
             continue
+        upcoming_on_of = await get_upcoming_on_off_timing_service(today_slots)
 
-        data_hash = _calculate_schedule_data_hash(today)
+        data_hash = _calculate_schedule_data_hash(today_slots)
         temp = {
             "provider": provider,
             "queue": queue,
-            "data_json" : today,
+            "data_json" : today_slots,
             "data_hash" : data_hash,
         }
+        temp |= upcoming_on_of
         update_package.append(temp)
 
     return await update_today_schedule_info_db(update_package)
@@ -121,6 +132,30 @@ async def update_provider_metadata_service(provider_name, data) -> dict:
         "is_emergency_end": (old_emergency_value and not emergency_status),
         "is_emergency_continue" : old_emergency_value and emergency_status
     }
+
+@log_function(logger_name="service")
+async def get_upcoming_on_off_timing_service(queue_slots: list) -> dict:
+
+    time_threshold = _current_time_threshold()
+    result = {
+        "upcoming_off" : None,
+        "upcoming_on" : None
+    }
+    for slot in queue_slots:
+        if slot.get("type") == SLOT_TYPES.get("outage"):
+            data_off = slot.get("start")
+            data_on = slot.get("end")
+            if data_off >= time_threshold and result.get("upcoming_off") is None:
+                result["upcoming_off"] = data_off
+
+            if data_on >= time_threshold and result.get("upcoming_on") is None:
+                result["upcoming_on"] = data_on
+
+            if None not in result.values():
+                break
+
+    return result
+
 
 @log_function(logger_name="service")
 async def parsing_data_from_yasno_service(provider_name) -> dict:
@@ -211,3 +246,8 @@ async def emergency_outage_notification_service(is_emergency: bool = False):
 async def get_providers_queue_list_service(provider_name: str) -> list[str]:
     queues_list = await get_providers_queue_list_db(provider_name)
     return queues_list
+
+@log_function(logger_name="service")
+async def get_users_with_upcoming_on_off_outage_service(is_upcoming_off: bool = True):
+    time_threshold = _current_time_threshold()
+    groups = await get_users_with_upcoming_on_off_outage_db(time_threshold=time_threshold, is_upcoming_off=is_upcoming_off)

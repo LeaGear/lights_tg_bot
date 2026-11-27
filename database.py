@@ -50,6 +50,8 @@ class OutageGroup(Base):
     queue : Mapped[str] = mapped_column(String(10))
     today_schedule_hash : Mapped[str | None] = mapped_column(String(64))
     today_schedule_json : Mapped[dict | None] = mapped_column(JSONB)
+    upcoming_off: Mapped[int | None] = mapped_column()
+    upcoming_on: Mapped[int | None] = mapped_column()
 
 class Subscription(Base):
     __tablename__ = "subscriptions"

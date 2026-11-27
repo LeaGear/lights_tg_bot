@@ -16,3 +16,7 @@ async def parser_scheduler():
     if not updated_groups:
         return
     await notify_updated_groups(updated_groups)
+
+@log_function(logger_name="event")
+async def notify_scheduler():
+    pass
