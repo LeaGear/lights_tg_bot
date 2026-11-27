@@ -86,7 +86,7 @@ def log_function(_func = None, *, logger_name: str = "main"):
            log.info(f"#{code} - END   - Successfully finished - {where}")
 
         def fail(e):
-            log.info(f"#{code} - END   - CRITICAL ERROR in function -  {where}. Error: {e}", exc_info=True)
+            log.error(f"#{code} - END   - CRITICAL ERROR in function -  {where}. Error: {e}", exc_info=True)
 
         #Check for async or sync function
         if asyncio.iscoroutinefunction(func):

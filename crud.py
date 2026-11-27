@@ -25,6 +25,7 @@ async def get_user_groups_db(telegram_id: int) -> list:
             .join(User, User.id == Subscription.user_id)
             .join(ProviderMetaData, OutageGroup.provider == ProviderMetaData.provider)
             .where(User.telegram_id==telegram_id)
+            .order_by(OutageGroup.id)
         )
         return list(result.all())
 
@@ -167,3 +168,12 @@ async def update_users_last_notify_hash_db(notified_users):
                     .values(last_notified_hash=subs["new_hash"])
                 )
         await session.commit()
+
+@log_function(logger_name="crud")
+async def get_providers_queue_list_db(provider_name: str) -> list[str]:
+    async with session_factory() as session:
+        queues = await session.scalars(select(OutageGroup.queue)
+                                       .where(OutageGroup.provider == provider_name)
+                                       .order_by(OutageGroup.id)
+                                       )
+        return list(queues.all())

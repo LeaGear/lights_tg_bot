@@ -7,8 +7,9 @@ from data.config import MESSAGE_HEADERS, OUTAGE_STATUS, MESSAGE_TEMPLATES, USERS
 from bot_instance import bot
 from crud import (add_user_db, get_user_groups_db, add_user_subs_db,
                   delete_user_subscription_db, delete_all_user_subscriptions_db, update_today_schedule_info_db,
-                  get_data_for_notify_db, update_provider_metadata_db, get_providers_update_time_db, get_users_tg_id_list_db,
-                  update_users_last_notify_hash_db)
+                  get_data_for_notify_db, update_provider_metadata_db, get_providers_update_time_db,
+                  get_users_tg_id_list_db,
+                  update_users_last_notify_hash_db, get_providers_queue_list_db)
 from message_builder import build_groups_message, build_schedule_body, construct_full_message, construct_message_footer
 from exceptions import UnknownGroupError
 from yasno_parser import get_provider_schedule_from_api, temp_tester_parser
@@ -205,3 +206,8 @@ async def emergency_outage_notification_service(is_emergency: bool = False):
             await bot.send_message(user_tg_id, emergency_message)
         except Exception as e:
             logger.error(f"Can`t send message to {user_tg_id}: {e}")
+
+@log_function(logger_name="service")
+async def get_providers_queue_list_service(provider_name: str) -> list[str]:
+    queues_list = await get_providers_queue_list_db(provider_name)
+    return queues_list

@@ -3,10 +3,9 @@ from aiogram.filters import CommandStart
 from aiogram.fsm.state import StatesGroup, State
 from aiogram.fsm.context import FSMContext
 
-from data.config import GROUPS
-
 from services import (add_user_service, get_user_groups_message_service, get_user_groups_list_service, get_message_user_schedule_service,
-                      update_user_subscriptions_service, delete_user_subscription_service, delete_all_user_subscriptions_service)
+                      update_user_subscriptions_service, delete_user_subscription_service, delete_all_user_subscriptions_service,
+                      get_providers_queue_list_service)
 from keyboards.reply import start_kb, group_kb, ck_dtk_kb, get_keyboard
 
 from logger import log_function
@@ -53,35 +52,12 @@ async def choose_sup(message : types.Message, state: FSMContext):
 @user_private_router.message(AddUser.choose_sup, F.text.in_(["ЦЕК", "ДТЕК"])) #UPDATED
 async def sup_save(message : types.Message, state: FSMContext):
     await state.update_data(sup=message.text)
+    provider_queues = await get_providers_queue_list_service(message.text)
+    provider_queues.append("Далі 👉")
     await message.answer("Обери свою групу!",
-                         reply_markup=group_kb)
-    await state.update_data(user_db_groups=await get_user_groups_list_service(message.from_user.id))
+                         reply_markup=get_keyboard(provider_queues, sizes=(4,)))
+    await state.update_data(user_db_groups=await get_user_groups_list_service(message.from_user.id), provider_queues=provider_queues)
     await state.set_state(AddUser.choose_group)
-
-
-@user_private_router.message(AddUser.choose_group, F.text.in_(GROUPS)) #UPDATED
-async def choose_group(message: types.Message, state: FSMContext):
-    user_groups_message = ""
-    user_data = await state.get_data()
-    user_db_groups = user_data.get("user_db_groups", [])
-    user_current_groups = user_data.get("groups_list", [])
-    selected_group = f"{user_data.get('sup')}-{message.text}"
-    if selected_group in user_db_groups or message.text in user_current_groups:
-        await message.answer("Ця група вже є у твоєму списку! Обери іншу.")
-    else:
-        user_current_groups.append(message.text)
-        await state.update_data(groups_list=user_current_groups)
-        for i in user_current_groups:
-            user_groups_message += f"{user_data.get('sup')}-{i}, "
-        for i in user_db_groups:
-            user_groups_message += f"{i}, "
-
-        await message.answer(
-            f"Групу {selected_group} додано! ✅\n"
-            f"Твій список: {user_groups_message[:-2]}\n\n"
-            "Обери ще одну або натисни кнопку 'Далі 👉', щоб зберегти.",
-            reply_markup=group_kb
-        )
 
 @user_private_router.message(AddUser.choose_group, F.text == "Далі 👉") #UPDATED
 async def finish_group_selection(message: types.Message, state: FSMContext):
@@ -99,6 +75,36 @@ async def finish_group_selection(message: types.Message, state: FSMContext):
         reply_markup=start_kb
     )
     await state.clear()
+
+
+@user_private_router.message(AddUser.choose_group) #UPDATED
+async def choose_group(message: types.Message, state: FSMContext):
+    user_groups_message = ""
+    user_data = await state.get_data()
+    provider_queues = user_data.get("provider_queues")
+    if message.text not in provider_queues:
+        await message.answer("🟡 Некоректний номер групи 🟡", reply_markup=get_keyboard(provider_queues, sizes=(4,)))
+        return
+    user_db_groups = user_data.get("user_db_groups", [])
+    user_current_groups = user_data.get("groups_list", [])
+    selected_group = f"{user_data.get('sup')}-{message.text}"
+    if selected_group in user_db_groups or message.text in user_current_groups:
+        await message.answer("Ця група вже є у твоєму списку! Обери іншу.")
+    else:
+        user_current_groups.append(message.text)
+        await state.update_data(groups_list=user_current_groups)
+        for i in user_current_groups:
+            user_groups_message += f"{user_data.get('sup')}-{i}, "
+        for i in user_db_groups:
+            user_groups_message += f"{i}, "
+
+        await message.answer(
+            f"Групу {selected_group} додано! ✅\n"
+            f"Твій список: {user_groups_message[:-2]}\n\n"
+            "Обери ще одну або натисни кнопку 'Далі 👉', щоб зберегти.",
+            reply_markup=get_keyboard(provider_queues, sizes=(4,))
+        )
+
 
 @user_private_router.message(F.text == "❌ Видалення групи") #UPDATED
 async def del_group(message: types.Message, state: FSMContext):
