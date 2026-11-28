@@ -3,7 +3,7 @@ from datetime import datetime
 
 from sqlalchemy import String, BigInteger, UniqueConstraint, ForeignKey, DateTime, Boolean
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession, AsyncConnection
+from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 from sqlalchemy.dialects.postgresql import JSONB
 
 from data.config import DB_URL

@@ -6,9 +6,7 @@ from aiogram.fsm.context import FSMContext
 from services import (add_user_service, get_user_groups_message_service, get_user_groups_list_service, get_message_user_schedule_service,
                       update_user_subscriptions_service, delete_user_subscription_service, delete_all_user_subscriptions_service,
                       get_providers_queue_list_service)
-from keyboards.reply import start_kb, group_kb, ck_dtk_kb, get_keyboard
-
-from logger import log_function
+from keyboards.reply import start_kb, ck_dtk_kb, get_keyboard
 
 user_private_router = Router()
 

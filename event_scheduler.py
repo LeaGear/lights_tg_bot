@@ -1,4 +1,4 @@
-from logger import log_function, logger
+from logger import log_function
 from services import parsing_data_from_yasno_service, notify_updated_groups, emergency_outage_notification_service, \
     get_users_with_upcoming_on_off_outage_service
 

@@ -14,7 +14,7 @@ from crud import (add_user_db, get_user_groups_db, add_user_subs_db,
                   get_users_with_upcoming_on_off_outage_db)
 from message_builder import build_groups_message, build_schedule_body, construct_full_message, construct_message_footer
 from exceptions import UnknownGroupError
-from yasno_parser import get_provider_schedule_from_api, temp_tester_parser
+from yasno_parser import get_provider_schedule_from_api
 from logger import log_function, logger
 
 def _calculate_schedule_data_hash(schedule_data: dict) -> str:
