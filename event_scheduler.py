@@ -14,7 +14,7 @@ async def parser_scheduler():
     if dtek_changes.get("is_emergency_off") and cek_changes.get("is_emergency_off"):
         await emergency_outage_notification_service(is_emergency=False)
 
-    updated_groups = dtek_changes.get("queue_changed", []) + cek_changes.get("queue_changed", [])
+    updated_groups = (dtek_changes.get("queue_changed") or []) + (cek_changes.get("queue_changed") or [])
     if not updated_groups:
         return
     await notify_updated_groups(updated_groups)
