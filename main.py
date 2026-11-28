@@ -13,7 +13,8 @@ from bot_instance import bot
 #rom database import session_factory, User
 #from sqlalchemy import select, update
 from handlers.user_private import user_private_router
-from event_scheduler import parser_scheduler
+from event_scheduler import parser_scheduler, notify_scheduler
+
 #from alert import alert_groups_list
 
 
@@ -164,8 +165,10 @@ async def main():
     #TEST
     #scheduler.add_job(parser_scheduler, 'interval', minutes=PARSER_REFRESH_INTERVAL_IN_MINUTES)
     await parser_scheduler() # init calling parser
-    scheduler.add_job(parser_scheduler, 'interval', seconds=60)
+    await notify_scheduler()
 
+    scheduler.add_job(parser_scheduler, 'interval', minutes=PARSER_REFRESH_INTERVAL_IN_MINUTES)
+    scheduler.add_job(notify_scheduler, 'interval', minutes=REFRESH_INTERVAL_ALERT)
     scheduler.start()
 
     await dp.start_polling(bot)

@@ -191,6 +191,7 @@ async def get_users_with_upcoming_on_off_outage_db(time_threshold: int, is_upcom
             .join(Subscription, OutageGroup.id == Subscription.group_id)
             .join(User, User.id == Subscription.user_id)
             .where(event_col == time_threshold)
+            .order_by(OutageGroup.id)
         )
 
         return [dict(r._mapping) for r in rows]

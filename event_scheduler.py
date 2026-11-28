@@ -1,5 +1,7 @@
 from logger import log_function, logger
-from services import parsing_data_from_yasno_service, notify_updated_groups, emergency_outage_notification_service
+from services import parsing_data_from_yasno_service, notify_updated_groups, emergency_outage_notification_service, \
+    get_users_with_upcoming_on_off_outage_service
+
 
 @log_function(logger_name="event")
 async def parser_scheduler():
@@ -19,4 +21,5 @@ async def parser_scheduler():
 
 @log_function(logger_name="event")
 async def notify_scheduler():
-    pass
+    await get_users_with_upcoming_on_off_outage_service(is_upcoming_off=True)
+    await get_users_with_upcoming_on_off_outage_service(is_upcoming_off=False)

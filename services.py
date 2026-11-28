@@ -249,5 +249,22 @@ async def get_providers_queue_list_service(provider_name: str) -> list[str]:
 
 @log_function(logger_name="service")
 async def get_users_with_upcoming_on_off_outage_service(is_upcoming_off: bool = True):
+    result = {}
     time_threshold = _current_time_threshold()
-    groups = await get_users_with_upcoming_on_off_outage_db(time_threshold=time_threshold, is_upcoming_off=is_upcoming_off)
+    info = await get_users_with_upcoming_on_off_outage_db(time_threshold=time_threshold, is_upcoming_off=is_upcoming_off)
+    if is_upcoming_off:
+        message = MESSAGE_TEMPLATES["notify_upcoming_off"]
+    else:
+        message = MESSAGE_TEMPLATES["notify_upcoming_on"]
+    for item in info:
+        group = f"{item['provider']} {item['queue']}, "
+        if item["telegram_id"] not in result.keys():
+            result[item["telegram_id"]] = message + group
+        else:
+            result[item["telegram_id"]] += group
+
+    for key, value in result.items():
+        try:
+            await bot.send_message(key, value[:-2])
+        except Exception as e:
+            logger.error(f"Can`t send message to {key}: {e}")
