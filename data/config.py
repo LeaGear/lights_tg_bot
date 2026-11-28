@@ -38,6 +38,7 @@ SLOT_TYPES = {
     "outage": "Definite",
     "not_outage": "NotPlanned"
 }
+
 KYIV_TZ = pytz.timezone('Europe/Kyiv')
 
 USERS_UPDATED_COUNT = 25

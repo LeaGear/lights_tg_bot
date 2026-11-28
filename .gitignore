@@ -1,15 +1,10 @@
 # данные
-data/cek.json
-data/dtek.json
-data/users.db
-data/message.txt
-data/list_of_all_users.txt
+
 data/.env
 
 logs/app.log
 logs/
-cek.json
-dtek.json
+
 
 # python
 __pycache__/

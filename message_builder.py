@@ -3,7 +3,6 @@ from data.config import KYIV_TZ
 # <<<<<<<<<<< NEW FUNCTION FOR UPDATED BOT >>>>>>>>>
 
 def _json_schedule_parser(slots) -> str | None:
-    #print(slots)
     if slots is None:
         return "⚡ Наразі немає інформації про відключення ⚡\n"
 
@@ -20,8 +19,8 @@ def _json_schedule_parser(slots) -> str | None:
     return result
 
 def _time_zone_builder(start, end):
-    zone = (f"⚡ з {'0'if (start/60) < 10 else''}{int(start/60)}{':00'if start % 60 == 0 else':30' } до "
-                    f"{'0'if (end/60) < 10 else''}{int(end/60)}{':00'if end % 60 == 0 else':30' }\n")
+    zone = (f"⚡ з {'0'if (start/60) < 10 else''}{int(start/60)}:{start%60}{'0'if (start%60) < 10 else''} до "
+                    f"{'0'if (end/60) < 10 else''}{int(end/60)}:{end%60}{'0'if (end%60) < 10 else''}\n")
     return zone
 
 async def build_groups_message(user_groups, header=""):
@@ -36,8 +35,7 @@ async def build_groups_message(user_groups, header=""):
 
 async def build_schedule_body(provider, queue, schedule_json):
     message = (f"💡Група: {provider}-{queue}💡\n\n"
-            #f"Графік відключень на сьогодні:\n"
-                f"{_json_schedule_parser(schedule_json)}\n"
+               f"{_json_schedule_parser(schedule_json)}\n"
                 )
     return message
 

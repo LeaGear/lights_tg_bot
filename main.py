@@ -16,13 +16,13 @@ dp.include_router(user_private_router)
 
 async def main():
 
-    await parser_scheduler() # init calling parser
-    await notify_scheduler()
+    await parser_scheduler() #init call
+    await notify_scheduler() #init call
 
     scheduler.add_job(parser_scheduler, 'interval', minutes=PARSER_REFRESH_INTERVAL_IN_MINUTES)
     scheduler.add_job(notify_scheduler, 'interval', minutes=REFRESH_INTERVAL_ALERT)
-    scheduler.start()
 
+    scheduler.start()
     await dp.start_polling(bot)
 
 

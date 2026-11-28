@@ -1,10 +1,11 @@
 import json
 import hashlib
+import asyncio
 
 from datetime import datetime
 
 from data.config import MESSAGE_HEADERS, OUTAGE_STATUS, MESSAGE_TEMPLATES, USERS_UPDATED_COUNT, SLOT_TYPES, \
-    NOTIFY_TIME_DELTA, KYIV_TZ
+    NOTIFY_TIME_DELTA, KYIV_TZ, RATE_LIMIT
 from bot_instance import bot
 from crud import (add_user_db, get_user_groups_db, add_user_subs_db,
                   delete_user_subscription_db, delete_all_user_subscriptions_db, update_today_schedule_info_db,
@@ -225,6 +226,7 @@ async def notify_updated_groups(groups_list: list[dict]):
         if len(notified_users) == USERS_UPDATED_COUNT:
             await update_users_last_notify_hash_db(notified_users)
             notified_users = []
+        await asyncio.sleep(RATE_LIMIT)
 
     if notified_users:
         await update_users_last_notify_hash_db(notified_users)
@@ -241,6 +243,7 @@ async def emergency_outage_notification_service(is_emergency: bool = False):
             await bot.send_message(user_tg_id, emergency_message)
         except Exception as e:
             logger.error(f"Can`t send message to {user_tg_id}: {e}")
+        await asyncio.sleep(RATE_LIMIT)
 
 @log_function(logger_name="service")
 async def get_providers_queue_list_service(provider_name: str) -> list[str]:
@@ -268,3 +271,4 @@ async def get_users_with_upcoming_on_off_outage_service(is_upcoming_off: bool = 
             await bot.send_message(key, value[:-2])
         except Exception as e:
             logger.error(f"Can`t send message to {key}: {e}")
+        await asyncio.sleep(RATE_LIMIT)

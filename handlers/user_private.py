@@ -35,7 +35,6 @@ async def user_groups(message : types.Message):
 @user_private_router.message(F.text == "🗓 Графік") #UPDATED
 async def user_schedule(message : types.Message):
     answer_message = await get_message_user_schedule_service(message.from_user.id)
-    #print("answer_message --> ", answer_message)
     if not answer_message:
         await message.answer("🟡 Ти не обрав жодної групи 🟡", reply_markup=start_kb)
     else:
